@@ -44,6 +44,8 @@ textarea{height:80px}
 .kv{display:flex!important;justify-content:space-between;gap:8px;border-top:1px dashed var(--line)}.row>span{text-align:left;flex:none}summary{margin-top:10px;list-style:none;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:9px 12px;text-align:center;font-weight:600;cursor:pointer}summary:after{content:' ▾'}summary::-webkit-details-marker{display:none}
 .two{display:flex;gap:8px;margin-top:8px}.two>*{flex:1;min-width:0;margin-top:0}.foot{position:sticky;bottom:-18px;background:var(--bg);padding:6px 0}.foot .w{margin-top:4px}dialog h3{margin:0}dialog button{padding:6px 12px}.ht{display:flex;justify-content:space-between;align-items:center;gap:10px;position:relative}.tag{background:var(--card);border-radius:14px;padding:6px 14px;font-weight:800}.row .pos small{color:var(--pos)}.row .neg small{color:var(--neg)}
 input,select,textarea{font-size:16px!important}
+.chips button,.pt button{background:#8882;border-color:transparent;color:var(--mute)}.chips button.p,.pt button.p,.chips button.on{background:var(--pri);color:var(--on);font-weight:800;transform:scale(1.07);margin-inline:3px}.chips button.p:before,.pt button.p:before,.chips button.on:before{content:'✓ '}
+.bk{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;margin-bottom:8px;font-weight:600}dialog .bk{top:-18px}dialog,.view{overscroll-behavior:contain}
 </style></head><body><main id="app"></main><nav id="nav"></nav><dialog id="dlg"></dialog>
 <script>
 const $=s=>document.querySelector(s),KEY='dong1';
@@ -90,13 +92,13 @@ const heroTop=(v,l,who,note)=>`<div class="hero"><div class="ht"><div><b>${T(v,l
 const btn=(a,t,c='')=>`<button class="${c}" data-a="${a}">${t}</button>`;
 const person=(a,n,sub,end='')=>`<button class="row" data-a="${a}"><span class="av" style="background:hsl(${[...n].reduce((t,ch)=>t+ch.charCodeAt(0)*37,0)%360},80%,82%)">${esc(n.trim()[0]||'؟')}</span><div>${esc(n)}<small>${sub}</small></div>${end}</button>`;
 const hero=(t,v,s='')=>`<div class="hero">${t}<b>${v}</b>${s}</div>`;
-const exRow=e=>`<button class="row" data-a="edit:${e.id}"><div>${esc(e.t||'هزینه')}<small>${ds(e.d)}، پرداخت: ${esc(nm(e.p,e.g))}</small>${Object.entries(e.full||e.s).map(([k,v])=>`<small class="kv"><span>${esc(nm(k,e.g,e.c))}</span><span>${M(v,e.lr)}</span></small>`).join('')}${e.by&&!e.own&&e.p!='me'?`<small>ثبت‌شده توسط ${esc(e.by)}، تأییدنشده</small>`:''}${e.pay&&payNote(e)?`<small class="neg">${esc(payNote(e))}</small>`:''}</div><b>${M(e.a,e.lr)+UN(e.lr)}</b></button>`;
+const exRow=e=>`<button class="row" data-a="edit:${e.id}"><div>${locked(e)?'🔒 ':''}${esc(e.t||'هزینه')}<small>${ds(e.d)}، پرداخت: ${esc(nm(e.p,e.g))}</small>${Object.entries(e.full||e.s).map(([k,v])=>`<small class="kv"><span>${esc(nm(k,e.g,e.c))}</span><span>${M(v,e.lr)}</span></small>`).join('')}${e.by&&!e.own&&e.p!='me'?`<small>ثبت‌شده توسط ${esc(e.by)}، تأییدنشده</small>`:''}${e.pay&&payNote(e)?`<small class="neg">${esc(payNote(e))}</small>`:''}</div><b>${M(e.a,e.lr)+UN(e.lr)}</b></button>`;
 const list=l=>l.length?[...l].sort((a,b)=>(b.d[0]*1e4+b.d[1]*100+b.d[2])-(a.d[0]*1e4+a.d[1]*100+a.d[2])).map(exRow).join(''):'<p class="m">هنوز چیزی ثبت نشده.</p>';
 function debts(g){const ids=G(g).m.filter(m=>!m.up).map(m=>m.id),direct=[],net={};ids.forEach((a,i)=>ids.slice(i+1).forEach(b=>{const v=owesG(g,a,b);if(v)direct.push(v>0?[a,b,v]:[b,a,-v]);net[a]=(net[a]||0)-v;net[b]=(net[b]||0)+v}));
 const min=[],neg=ids.filter(i=>net[i]<0).map(i=>[i,-net[i]]),pos=ids.filter(i=>net[i]>0).map(i=>[i,net[i]]);
 let i=0,j=0;while(i<neg.length&&j<pos.length){const v=Math.min(neg[i][1],pos[j][1]);min.push([neg[i][0],pos[j][0],v]);if(!(neg[i][1]-=v))i++;if(!(pos[j][1]-=v))j++}
 return{direct,min,net}}
-function open(h){const d=$('#dlg');d.className='';d.innerHTML=h+btn('close','بستن','w');if(!d.open){d.showModal();push('dlg')}}
+function open(h){const d=$('#dlg');d.className='';d.innerHTML=btn('back2','→ برگشت','bk')+h+btn('close','بستن','w');if(!d.open){lockScroll();d.showModal();push('dlg')}}
 function close(){const d=$('#dlg');if(!d.open)return;d.close();if(L[L.length-1]=='dlg'){L.pop();skip++;history.back()}}
 function alertBox(t){open(`<p>${esc(t)}</p>`)}
 function ask(t,v){open(`<label>${t}<input id="in"></label>`+btn(v,'تأیید','p w'))}
@@ -109,30 +111,30 @@ document.addEventListener('pointerdown',e=>{if(e.target.className=='hd'){DR=e.ta
 document.addEventListener('pointermove',e=>{if(!DR)return;const o=[...DR.parentNode.children].find(r=>{const b=r.getBoundingClientRect();return r!=DR&&e.clientY>b.top&&e.clientY<b.bottom});if(o){const after=o.compareDocumentPosition(DR)&2;o.parentNode.insertBefore(DR,after?o.nextSibling:o)}});
 const drop=()=>{if(!DR)return;const ids=[...DR.parentNode.children].map(r=>r.dataset.m),x=G(V.g);x.m.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));DR=null;save();render()};
 document.addEventListener('pointerup',drop);document.addEventListener('pointercancel',drop);
-function groupForm(){open('<label>عنوان<input id="in" placeholder="مثلاً سفر علندان"></label><label>اشخاص حاضر</label>'+D.friends.map(x=>`<label><input type="checkbox" style="width:auto" value="${x.id}"> ${esc(x.n)}</label>`).join('')+'<label>افراد دیگر (هر نام در یک خط)<textarea id="more"></textarea></label>'+btn('saveg','ساخت','p w'))}
+function groupForm(){open('<label>عنوان<input id="in" placeholder="عنوان"></label><label>اشخاص حاضر</label>'+D.friends.map(x=>`<label><input type="checkbox" style="width:auto" value="${x.id}"> ${esc(x.n)}</label>`).join('')+'<label>افراد دیگر (هر نام در یک خط)<textarea id="more"></textarea></label>'+btn('saveg','ساخت','p w'))}
 const OPEN={ex:true},fold=(id,t,body)=>`<details data-o="${id}" ${OPEN[id]?'open':''}><summary>${t}</summary>${body}</details>`;
 document.addEventListener('toggle',e=>{const d=e.target.dataset&&e.target.dataset.o;if(d)OPEN[d]=e.target.open},true);
 const done=id=>gex(id).length>0&&Object.values(debts(id).net).every(v=>!v);
-const receipts=id=>{const l=(D.rc||[]).filter(r=>r.book==id);return l.length?fold('rc','دریافت‌ها ('+fa(l.length)+')',l.map(r=>`<div class="row"><div>${esc(r.who)}<small>${ds(r.date)}، ${fa(r.ch.length)} مورد</small></div>${btn('unrc:'+r.id,'🗑️')}</div>`).join('')):''};
-function render(){const{tab,f,g,m,bin}=V;let h=broken?'<p class="neg">خواندن اطلاعات ممکن نشد؛ چیزی ذخیره نمی‌شود.</p>':'';const back=btn('back','بازگشت');
+const receipts=id=>{const l=(D.rc||[]).filter(r=>r.book==id);return l.length?fold('rc','وضعیت دریافت',[...l].sort((a,b)=>a.who.localeCompare(b.who,'fa')).map(r=>`<div class="row"><div>${esc(r.who)}<small>${ds(r.date)}، ${fa(r.ch.length)} مورد${r.main?'، فایل اصلی':''}</small></div>${r.main?'<span>🔒</span>':btn('unrc:'+r.id,'🗑️')}</div>`).join('')):''};
+function render(){const{tab,f,g,m,bin}=V;let h=broken?'<p class="neg">خواندن اطلاعات ممکن نشد؛ چیزی ذخیره نمی‌شود.</p>':'';const back=btn('back','→ برگشت','bk');
 if(f){const v=bal(f),fl=D.unit=='l',B=[...books(f,false),...books(f,true).map(b=>({...b,l:true}))].filter(b=>b.id||sl(f,!!b.l).length),done=B.filter(b=>!b.v),wait=sum(solo(f).concat(D.ex.filter(e=>e.g&&(e.p==f||f in e.s))).filter(e=>e.pend).map(e=>e.a)),
 row=b=>`<${b.id?'button':'div'} class="row" ${b.id?`data-a="g:${b.id}"`:''}><div>${esc(b.n)}${b.l?' (لیر)':''}</div>${st(b.v,b.l)}</${b.id?'button':'div'}>`,bk=D.friends.find(q=>q.id==f);
 h+=back+`<h1>${esc(nm(f))}</h1>`+heroTop(v)+(wait?`<p class="neg">${M(wait)+UN()} در انتظار تأیید</p>`:'')+btn('new','ثبت هزینه','p w')+btn('settle:'+f,'تسویه','w')+'<h3>تفکیک حساب</h3>'+B.filter(b=>b.v).map(row).join('')+(done.length?`<details><summary>تسویه‌شده‌ها (${fa(done.length)})</summary>${done.map(row).join('')}</details>`:'')+
-'<details><summary>بیشتر: ارسال، دریافت، گزارش</summary>'+btn('send:f','📤 ارسال','w')+btn('recv','📥 دریافت','w')+receipts(f)+(bk&&bk.rx?`<p class="m">آخرین دریافت: ${ds(bk.rx.f)}</p>`:'')+btn('rf:'+f,'گزارش','w')+btn('ri:f','گزارش کامل','w')+btn('del','حذف شخص','w neg')+'</details><h3>گردش حساب فردی</h3>'+[false,true].map(l=>sl(f,l).length?ledger(sl(f,l),e=>owes(f,'me',[e])):'').join('')}
+'<details><summary>بیشتر: ارسال، دریافت، گزارش</summary><input id="fn" value="'+esc(nm(f))+'" aria-label="نام">'+btn('renf','ذخیره نام','w')+btn('send:f','📤 ارسال','w')+btn('recv','📥 دریافت','w')+receipts(f)+(bk&&bk.rx?`<p class="m">آخرین دریافت: ${ds(bk.rx.f)}</p>`:'')+btn('rf:'+f,'گزارش','w')+btn('ri:f','گزارش کامل','w')+btn('del','حذف شخص','w neg')+'</details><h3>گردش حساب فردی</h3>'+[false,true].map(l=>sl(f,l).length?ledger(sl(f,l),e=>owes(f,'me',[e])):'').join('')}
 else if(g&&m){const v=net(g,m);h+=back+`<h1>${esc(nm(m,g))}</h1>`+heroTop(v,G(g).lr,m!='me','مانده شخصی در این گروه')+btn('menu:'+m,'ویرایش، زیرمجموعه و حذف','w')+'<h3>گردش حساب</h3>'+ledger(gex(g).filter(e=>e.p==m||m in e.s),e=>live(e)?(e.p==m?e.a:0)-(e.s[m]||0):0,m!='me')}
-else if(g){const x=G(g),l=gex(g),way=x.way||'direct',real=l.filter(e=>!e.pay);h+=back+`<h1>${esc(x.title)}</h1>`+hero('جمع هزینه‌ها',T(sum(real.map(e=>e.a)),x.lr),fa(x.m.length)+' نفر'+(x.final?'، پایان‌یافته':''))+btn('new','ثبت هزینه','p w')+btn('ri:g','گزارش','w')+`<div class="two">${btn('send:g','📤 ارسال')}${btn('recv','📥 دریافت')}</div>`+
+else if(g){const x=G(g),l=gex(g),way=x.way||'direct',real=l.filter(e=>!e.pay);h+=back+`<h1>${esc(x.title)}</h1>`+hero('جمع هزینه‌ها',T(sum(real.map(e=>e.a)),x.lr),fa(x.m.length)+' نفر'+(x.final?'، پایان‌یافته':''))+`<p class="m">${esc(owner(x))}</p>`+btn('new','ثبت هزینه','p w')+btn('ri:g','گزارش','w')+`<div class="two">${btn('send:g','📤 ارسال')}${btn('recv','📥 دریافت')}</div>`+
 fold('pp','افراد ('+fa(x.m.length)+' نفر)',btn('mem','شخص ➕','w')+'<div style="margin-top:8px">'+ordM(g).map((q,i)=>{const v=net(g,q.id);return`<div class="row" data-m="${q.id}"><span class="hd">≡</span><div data-a="person:${q.id}">${fa(i+1)}. ${esc(nm(q.id,g))}${q.up?' (زیرمجموعه '+esc(nm(q.up,g))+')':''}<small>سهم: ${M(sum(real.map(e=>e.s[q.id]||0)),x.lr)}</small></div><span class="${v>0?'pos':'neg'}">${T(v,x.lr)}<small>${other(v)}</small></span></div>`}).join('')+'</div>')+
 '<h3>واریزها</h3>'+(moves(g).map(([a,b,v])=>`<button class="row" data-a="pay:${a}:${b}:${v}"><div>${esc(nm(a,g))} به ${esc(nm(b,g))}</div><b>${T(v,x.lr)}</b></button>`).join('')||'<p class="m">بی‌حساب</p>')+
 fold('ex','هزینه‌ها ('+fa(l.length)+')',list(l))+
-fold('more','بیشتر',`<label><input type="checkbox" id="gtax" style="width:auto" ${x.tax?'checked':''}> مالیات</label><label>روش واریز</label><div class="chips">`+[['direct','مستقیم'],['hub','لیدر'],['min','کمترین واریز']].map(([k,t])=>btn('way:'+k,t,way==k?'p':'')).join('')+'</div>'+(way=='hub'?'<select id="hub"><option value="">بیشترین طلبکار</option>'+x.m.filter(q=>!q.up).map(q=>`<option value="${q.id}" ${x.hub==q.id?'selected':''}>${esc(nm(q.id,g))}</option>`).join('')+'</select>':'')+
-(x.code?fold('st','وضعیت دریافت',x.m.filter(q=>q.id!='me').map(q=>`<p class="m">${esc(q.n)}: ${x.rx&&x.rx[q.id]?ds(x.rx[q.id]):'هنوز نرسیده'}</p>`).join(''))+btn('final',x.final?'ادامه برنامه':'پایان برنامه','w'):'')+receipts(g)+btn('arc',x.arch?'خروج از بایگانی':'انتقال به بایگانی','w')+
+fold('more','بیشتر',`<input id="gn" value="${esc(x.title)}" aria-label="نام گروه">`+btn('rengroup','ذخیره نام گروه','w')+(x.owner?'':btn('mine','سازنده این گروه من هستم','w'))+`<label><input type="checkbox" id="gtax" style="width:auto" ${x.tax?'checked':''}> مالیات</label><label>روش واریز</label><div class="chips">`+[['direct','مستقیم'],['hub','لیدر'],['min','کمترین واریز']].map(([k,t])=>btn('way:'+k,t,way==k?'p':'')).join('')+'</div>'+(way=='hub'?'<select id="hub"><option value="">بیشترین طلبکار</option>'+x.m.filter(q=>!q.up).map(q=>`<option value="${q.id}" ${x.hub==q.id?'selected':''}>${esc(nm(q.id,g))}</option>`).join('')+'</select>':'')+
+(x.code?btn('final',x.final?'ادامه برنامه':'پایان برنامه','w'):'')+receipts(g)+btn('arc',x.arch?'خروج از بایگانی':'انتقال به بایگانی','w')+
 (l.length?'':fold('cur','💱 واحد پول: '+(x.lr?'لیر':'تومان / ریال'),`<div class="chips">${btn('glr:0','تومان / ریال',x.lr?'':'p')}${btn('glr:1','لیر',x.lr?'p':'')}</div>`))+btn('del','حذف گروه','w neg'))}
 else if(bin)h+=back+'<h1>🗑️ سطل بازیافت</h1>'+((D.trash||[]).map((t,i)=>`<div class="row"><div>${esc(t.l)}</div>${btn('undo:'+i,'بازگردانی')}${btn('purge:'+i,'حذف دائمی','neg')}</div>`).join('')+((D.trash||[]).length?btn('empty','خالی کردن کامل','w neg'):'<p class="m">خالی است.</p>'));
 else if(tab=='h'){const T0=totals();h+='<h1>دُنگ</h1>'+heroTop(T0.all,false,false,T0.lira?'<div>'+T(T0.lira,true)+' ('+status(T0.lira)+')</div>':'')+'<button class="row" data-a="tab:f"><div>حساب فردی</div>'+st(T0.solo)+'</button><button class="row" data-a="tab:g"><div>حساب گروهی</div>'+st(T0.group)+'</button>'+btn('total','گزارش کل','p w')+sections(T0.rows).map(([t,l])=>`<h3>${esc(t)}</h3>`+l.map(r=>`<button class="row" data-a="${r[3]}"><div>${esc(r[0])}</div>${st(r[2],r[4],1)}</button>`).join('')).join('')+'<input id="q" placeholder="جستجو: شرح، نام یا تاریخ"><div id="res"></div>'}
 else if(tab=='f')h+='<h1>حساب فردی</h1>'+D.friends.map(x=>person('f:'+x.id,x.n,'حساب فردی و گروهی',st(bal(x.id),false,1))).join('')+btn('addf','افزودن شخص','p w');
-else if(tab=='g')h+='<h1>حساب گروهی</h1>'+D.groups.filter(x=>!x.arch==!V.arch).sort((a,b)=>done(a.id)-done(b.id)).map(x=>person('g:'+x.id,x.title,fa(x.m.length)+' نفر'+(done(x.id)?'، تسویه‌شده':''),st(mine(x.id),x.lr))).join('')+btn('addg','ساخت گروه','p w')+btn('recv','دریافت برنامه','w')+btn('showarc',V.arch?'گروه‌های فعال':'بایگانی','w');
+else if(tab=='g')h+='<h1>حساب گروهی</h1>'+D.groups.filter(x=>!x.arch==!V.arch).sort((a,b)=>done(a.id)-done(b.id)).map(x=>person('g:'+x.id,x.title,fa(x.m.length)+' نفر'+(done(x.id)?'، تسویه‌شده':'')+(x.owner?'، '+esc(owner(x)):''),st(mine(x.id),x.lr))).join('')+btn('addg','ساخت گروه','p w')+btn('recv','دریافت برنامه','w')+btn('showarc',V.arch?'گروه‌های فعال':'بایگانی','w');
 else h+='<h1>⚙️ تنظیمات</h1><label>نام شما (در گزارش‌ها)<input id="myname" value="'+esc(D.me||'')+'"></label><label>شماره کارت من<input id="mycard" inputmode="numeric" value="'+esc(D.card||'')+'"></label><h3>حالت نمایش</h3><div class="chips">'+[['auto','خودکار'],['light','روشن'],['dark','تیره']].map(([k,t])=>btn('md:'+k,t,U.m==k?'p':'')).join('')+'</div><h3>رنگ‌بندی</h3><div class="chips">'+Object.entries(TH).map(([k,[n,a,b]])=>btn('th:'+k,`<i style="background:linear-gradient(135deg,hsl(${a},90%,80%),hsl(${b},90%,80%))"></i>${n}`,'th '+(U.t==k?'on':''))).join('')+'</div><input type="range" id="hue" max="360" value="'+(TH[U.t]?TH[U.t][1]:U.h)+'" aria-label="رنگ دلخواه"><h3>مالیات</h3>'+Object.entries(D.tax||{1405:10}).map(([y,p])=>`<p class="m">سال ${fd(y)}: ${fa(p)}٪</p>`).join('')+`<div class="chips" style="flex-wrap:nowrap"><input id="ry" inputmode="numeric" value="${fd(today()[0])}" aria-label="سال"><input id="rp" inputmode="numeric" placeholder="درصد"></div>`+btn('rate','ثبت درصد سال','w')+'<h3>پشتیبان‌گیری</h3><label><input type="checkbox" id="auto" style="width:auto" '+(U.auto!==false?'checked':'')+'> خودکار هفتگی</label>'+btn('dl','ذخیره پشتیبان','w')+btn('rs','بازیابی پشتیبان','w')+`<details><summary>💱 واحد پول: ${{t:'تومان',r:'ریال',l:'لیر'}[D.unit||'t']}</summary><p class="m">لیر فقط برای هزینه‌های جدید است.</p><div class="chips">${[['t','تومان'],['r','ریال'],['l','لیر']].map(([k,n])=>btn('unit:'+k,n,(D.unit||'t')==k?'p':'')).join('')}</div></details>`+'<h3> </h3>'+btn('bin','🗑️ سطل بازیافت','w');
-$('#app').innerHTML=h;
+$('#app').innerHTML=(tab!='h'&&!f&&!g&&!bin?back:'')+h;
 $('#nav').innerHTML=[['h','خانه','🏠'],['f','فردی','👤'],['g','گروهی','👥'],['s','تنظیمات','⚙️']].map(([k,t,i])=>btn('tab:'+k,`<span>${i}</span>${t}`,tab==k?'p':'')).join('')}
 const sum=a=>a.reduce((t,v)=>t+v,0),key=d=>d[0]*1e4+d[1]*100+d[2],byDate=l=>[...l].sort((a,b)=>key(a.d)-key(b.d));
 const status=v=>v>0?'طلب شما':v<0?'بدهی شما':'بی‌حساب';
@@ -169,7 +171,7 @@ let L=[],skip=0;
 const push=u=>{L.push(u);try{history.pushState(L.length,'')}catch(e){}};
 function go(v){const d=$('#dlg');if(d.open&&L[L.length-1]=='dlg'){d.close();L[L.length-1]=V}else push(V);V=v;render();scrollTo(0,0)}
 addEventListener('popstate',()=>{if(skip){skip--;return}const u=L.pop();if(u=='dlg')$('#dlg').close();else if(u){V=u;render()}});
-const goBack=()=>{if(L.length)history.back();else{V={tab:V.tab};render()}};
+const goBack=()=>{if(L.length)history.back();else{V=V.f||V.g||V.bin?{tab:V.tab}:{tab:'h'};render()}};
 let RNG=null,LAST;
 const mine=g=>{const r=root(g,'me');return sum(moves(g).map(([a,b,v])=>b==r?v:a==r?-v:0))};
 const sections=rows=>{const m=new Map();rows.forEach(r=>{const k=r[3]&&r[3][0]=='g'?r[3]:r[1];if(!m.has(k))m.set(k,[r[1],[]]);m.get(k)[1].push(r)});return[...m.values()]};
@@ -177,17 +179,17 @@ document.addEventListener('change',e=>{if(e.target.id=='md'){read();S.mode=e.tar
 /* اتصال و ادغام */
 const mapKeys=(o,k)=>o&&Object.fromEntries(Object.entries(o).map(([i,v])=>[k(i),v]));
 const conv=(e,k)=>{const o={...e,p:k(e.p),s:mapKeys(e.s,k)};for(const n of['r','full','c','pv'])if(e[n])o[n]=mapKeys(e[n],k);return o};
-function pack(kind){const g=kind=='g'?G(V.g):null,f=g?null:D.friends.find(q=>q.id==V.f),b=g||f;if(!b.code){b.code=uid();if(g)b.map={me:'u'+uid()};else{b.me='u'+uid();b.him='u'+uid()}}
+function pack(kind){const g=kind=='g'?G(V.g):null,f=g?null:D.friends.find(q=>q.id==V.f),b=g||f;if(!b.code){if(g&&!b.owner)b.owner='me';b.code=uid();if(g)b.map={me:'u'+uid()};else{b.me='u'+uid();b.him='u'+uid()}}
 const map=g?b.map||(b.map={me:'u'+uid()}):{me:b.me,[f.id]:b.him};
 const k=i=>map[i]||(!g&&/^c[mf]/.test(i)?'c:'+(i[1]=='m'?b.me:b.him)+':'+i.slice(2):i);
 const del={};Object.entries(D.del||{}).forEach(([id,x])=>{if(x.k==b.id)del[id]=x.t});save();
 const P={dong:1,kind,code:b.code,del,ex:D.ex.filter(e=>g?e.g==g.id:e.f==f.id).map(e=>{const o=conv(e,k);delete o.g;delete o.f;o.own=e.p=='me'||!!e.own;o.by=e.by||D.me;return o}),delOwn:Object.keys(del).filter(i=>D.del[i].own),final:!!b.final};
-return g?{...P,title:g.title,lr:!!g.lr,from:k('me'),members:g.m.map(m=>({id:k(m.id),n:m.id=='me'?D.me:m.n,up:m.up?k(m.up):undefined,card:m.id=='me'?D.card:m.card}))}:{...P,a:b.me,b:b.him,an:D.me,bn:f.n}}
+return g?{...P,title:g.title,owner:g.owner?k(g.owner):undefined,tm:g.tm||0,lr:!!g.lr,from:k('me'),members:g.m.map(m=>({id:k(m.id),n:m.id=='me'?D.me:m.n,nt:m.id=='me'?D.nt||0:m.nt||0,up:m.up?k(m.up):undefined,card:m.id=='me'?D.card:m.card}))}:{...P,a:b.me,b:b.him,an:D.me,bn:f.n}}
 let PK,TXT,PLAN;
 function sendBook(kind){if(!D.me)return alertBox('ابتدا نام خود را در تنظیمات وارد کنید.');D.ex.forEach(e=>{if((kind=='g'?e.g==V.g:e.f==V.f)&&e.pay&&!e.waive&&!e.off&&!e.conf&&(e.p=='me'||e.g&&e.p==root(e.g,'me'))){e.pend=true}});save();render();TXT=JSON.stringify(pack(kind));open('<h3>ارسال حساب</h3><p class="m">فایل را بفرستید یا متن را کپی کنید. طرف مقابل در برنامه خود «دریافت» را می‌زند.</p>'+btn('sfile','ارسال فایل','p w')+btn('scopy','کپی متن','w'))}
 const recvForm=()=>open('<h3>دریافت</h3><label>فایل دریافتی<input type="file" id="file" accept=".txt,.json"></label><label>یا متن را اینجا بچسبانید<textarea id="in"></textarea></label><p class="neg" id="err"></p>'+btn('load','بررسی','p w'));
 const okId=i=>typeof i=='string'&&/^[\w:.-]+$/.test(i),num1=v=>typeof v=='number'&&isFinite(v);
-function valid(P){const ids=o=>!o||Object.keys(o).every(okId);return P&&P.dong==1&&okId(P.code)&&ids(P.del)&&Array.isArray(P.ex)&&P.ex.every(e=>okId(e.id)&&okId(e.p)&&num1(e.a)&&Array.isArray(e.d)&&e.d.length==3&&e.d.every(num1)&&e.s&&ids(e.s)&&ids(e.r)&&ids(e.pv)&&ids(e.full)&&ids(e.c)&&Object.values(e.s).every(num1)&&(!e.tx||num1(e.tx))&&(!e.b||num1(e.b)))&&(P.kind=='g'?Array.isArray(P.members)&&P.members.every(m=>okId(m.id)&&typeof m.n=='string'&&(!m.up||okId(m.up))):P.kind=='f'&&okId(P.a)&&okId(P.b))}
+function valid(P){const ids=o=>!o||Object.keys(o).every(okId);return P&&P.dong==1&&okId(P.code)&&ids(P.del)&&Array.isArray(P.ex)&&P.ex.every(e=>okId(e.id)&&okId(e.p)&&num1(e.a)&&Array.isArray(e.d)&&e.d.length==3&&e.d.every(num1)&&e.s&&ids(e.s)&&ids(e.r)&&ids(e.pv)&&ids(e.full)&&ids(e.c)&&Object.values(e.s).every(num1)&&(!e.tx||num1(e.tx))&&(!e.b||num1(e.b)))&&(P.kind=='g'?(!P.owner||okId(P.owner))&&(!P.tm||num1(P.tm))&&Array.isArray(P.members)&&P.members.every(m=>okId(m.id)&&typeof m.n=='string'&&(!m.up||okId(m.up))):P.kind=='f'&&okId(P.a)&&okId(P.b))}
 const found=()=>PK.kind=='g'?D.groups.find(g=>g.code==PK.code):D.friends.find(f=>f.code==PK.code);
 function load(){try{PK=JSON.parse($('#in').value.trim());if(!valid(PK))throw 0}catch(e){$('#err').textContent='فایل یا متن معتبر نیست.';return}
 const h=found();
@@ -199,7 +201,7 @@ if(PK.kind=='g')open(`<h3>${esc(PK.title)}</h3><p>شما کدام عضو هست�
 else open(`<p>حساب مشترک با <b>${esc(PK.an||'')}</b>. این حساب مربوط به کدام شخص است؟</p><div class="chips">`+D.friends.map(f=>btn('who:'+f.id,esc(f.n))).join('')+btn('who','شخص جدید: '+esc(PK.an||''),'p')+'</div>')}
 /* نقشه و کتاب مقصد؛ تا پیش از تأیید چیزی ذخیره نمی‌شود */
 function plan(mine,fid){let b=found(),isNew=!b,map;const g=PK.kind=='g';
-if(isNew&&g){map={me:mine};PK.mine=mine;PK.same=PK.same||{};for(const m of PK.members){if(m.id==mine)continue;let fid=PK.same[m.id];if(fid==null)fid=(D.same||{})[m.n];if(fid==null){const l=alike(m.n).filter(f=>!map[f.id]);if(l.length){PK.ask=m.id;PK.askN=m.n;return askSame(m.n,l,'same')}}if(fid&&D.friends.some(f=>f.id==fid))map[fid]=m.id}b={id:uid(),code:PK.code,title:String(PK.title),lr:!!PK.lr,map,m:[]}}
+if(isNew&&g){map={me:mine};PK.mine=mine;PK.same=PK.same||{};for(const m of PK.members){if(m.id==mine)continue;let fid=PK.same[m.id];if(fid==null)fid=(D.same||{})[m.n];if(fid==null){const l=alike(m.n).filter(f=>!map[f.id]);if(l.length){PK.ask=m.id;PK.askN=m.n;return askSame(m.n,l,'same')}}if(fid&&D.friends.some(f=>f.id==fid))map[fid]=m.id}b={id:uid(),code:PK.code,title:String(PK.title),tm:PK.tm||0,lr:!!PK.lr,map,m:[]}}
 if(isNew&&!g){const old=D.friends.find(f=>f.id==fid);b={...(old||{id:uid(),n:String(PK.an||'دوست')}),code:PK.code,me:PK.b,him:PK.a}}
 map=g?b.map:{me:b.me,[b.id]:b.him};
 const inv=Object.fromEntries(Object.entries(map).map(([l,x])=>[x,l])),k=i=>{if(inv[i])return inv[i];const c=!g&&i.split(':');return c&&c[0]=='c'?(c[1]==b.me?'cm':'cf')+c[2]:i};
@@ -212,18 +214,18 @@ add.push(e);const q=!fin&&mineEx.find(q=>q.p==e.p&&!!q.pay==!!e.pay&&(e.pay?q.a=
 const rm=mineEx.filter(e=>fin?!PK.ex.some(x=>x.id==e.id):PK.del&&e.id in PK.del&&(own.has(e.id)||!e.own&&PK.del[e.id]>=(e.m||0)));
 PLAN={b,isNew,g,add,upd,sim,rm,k,fin};
 const row=(e,t)=>`<p class="m">${esc(e.t||'هزینه')} (${esc(e.p=='me'?'من':e.by||'')}، ${ds(e.d)}): ${t}</p>`;
-open(`<h3>پیش از ادغام</h3>${fin?'<p class="neg">برنامه در این فایل پایان یافته است و هزینه‌های این برنامه را دقیقاً مطابق خودش می‌کند.</p>':''}<p>جدید: ${fa(add.length)}، تغییر: ${fa(upd.length)}، حذف: ${fa(rm.length)}</p>`+upd.map(e=>{const o=D.ex.find(q=>q.id==e.id);return o.a!=e.a?row(e,M(o.a,o.lr)+' ← '+M(e.a,e.lr)):''}).join('')+rm.map(e=>row(e,'حذف می‌شود')).join('')+
+open(`<h3>پیش از ادغام</h3>${g&&!isNew&&(PK.tm||0)>(b.tm||0)&&PK.title!=b.title?'<p>نام گروه: '+esc(b.title)+' ← '+esc(PK.title)+'</p>':''}${fin?'<p class="neg">برنامه در این فایل پایان یافته است و هزینه‌های این برنامه را دقیقاً مطابق خودش می‌کند.</p>':''}<p>جدید: ${fa(add.length)}، تغییر: ${fa(upd.length)}، حذف: ${fa(rm.length)}</p>`+upd.map(e=>{const o=D.ex.find(q=>q.id==e.id);return o.a!=e.a?row(e,M(o.a,o.lr)+' ← '+M(e.a,e.lr)):''}).join('')+rm.map(e=>row(e,'حذف می‌شود')).join('')+
 (sim.length?'<p class="neg">موارد مشابه (احتمالاً یک خرج):</p>'+sim.map(([e,q])=>row(e,'دریافتی '+M(e.a,e.lr)+'، ثبت‌شده شما '+M(q.a,q.lr))).join('')+btn('apply:one','فقط یکی (اولویت با پرداخت‌کننده)','p w')+btn('apply','هر دو بماند','w'):btn('apply','ادغام','p w')))}
 
 function apply(one){const{b,isNew,g,add,upd,rm,sim,k,fin}=PLAN,before=new Map(D.ex.map(e=>[e.id,JSON.stringify(e)]));
-if(g){if(isNew)D.groups.push(b);PK.members.forEach(m=>{const id=k(m.id);if(!b.m.some(q=>q.id==id))b.m.push({id,n:id=='me'?'من':m.n,up:m.up?k(m.up):undefined,card:m.card})})}else if(isNew){const i=D.friends.findIndex(f=>f.id==b.id);i<0?D.friends.push(b):D.friends[i]=b}
+if(g){if(isNew)D.groups.push(b);PK.members.forEach(m=>{const id=k(m.id);const q=b.m.find(q=>q.id==id);if(q){if(id!='me'&&(m.nt||0)>(q.nt||0)){q.n=String(m.n);q.nt=m.nt}}else b.m.push({nt:m.nt,id,n:id=='me'?'من':m.n,up:m.up?k(m.up):undefined,card:m.card})})}else if(isNew){const i=D.friends.findIndex(f=>f.id==b.id);i<0?D.friends.push(b):D.friends[i]=b}
 const book=g?D.groups.find(q=>q.id==b.id):D.friends.find(q=>q.id==b.id),out=new Set([...rm,...upd].map(e=>e.id)),skip=new Set();D.del=D.del||{};
 if(one)sim.forEach(([e,q])=>{if(e.pay){e.pend=false;e.conf='ok';e.m=Date.now()}if(e.own&&!q.own){out.add(q.id);D.del[q.id]={t:Date.now(),k:b.id}}else skip.add(e.id)});
 D.ex=D.ex.filter(e=>!out.has(e.id)).concat(upd,add.filter(e=>!skip.has(e.id)));
 for(const id in PK.del||{})if(!D.ex.some(e=>e.id==id))D.del[id]={t:PK.del[id],k:b.id,own:(PK.delOwn||[]).includes(id)};
-const from=g?k(PK.from):'f';book.rx={...book.rx,[from]:today()};book.final=fin;
+const from=g?k(PK.from):'f';if(g){if((PK.tm||0)>(book.tm||0)){book.title=String(PK.title);book.tm=PK.tm}if(PK.owner&&!book.owner)book.owner=k(PK.owner)}book.rx={...book.rx,[from]:today()};book.final=fin;
 const now=new Map(D.ex.map(e=>[e.id,JSON.stringify(e)])),ch=[...new Set([...before.keys(),...now.keys()])].filter(i=>before.get(i)!=now.get(i)).map(i=>[i,before.get(i)||'',now.get(i)||'']);
-if(ch.length)D.rc=[{id:uid(),book:b.id,from,who:String(g?(PK.members.find(m=>m.id==PK.from)||{}).n||'':PK.an||''),date:today(),ch},...(D.rc||[])].slice(0,30);save();render();alertBox('ادغام انجام شد.')}
+if(ch.length||isNew&&g)D.rc=[{main:isNew&&g,id:uid(),book:b.id,from,who:String(g?(PK.members.find(m=>m.id==PK.from)||{}).n||'':PK.an||''),date:today(),ch},...(D.rc||[])].slice(0,30);save();render();alertBox('ادغام انجام شد.')}
 function syncAct(a,x){if(a=='send')sendBook(x);else if(a=='recv')recvForm();else if(a=='load')load();else if(a=='iam')plan(x);else if(a=='who')plan(null,x);else if(a=='apply')apply(x=='one');
 else if(a=='unrc'){const b=$(`[data-a="unrc:${x}"]`),r=D.rc.find(r=>r.id==x);if(b.textContent!='حذف؟'){b.textContent='حذف؟';return true}let skip=0;r.ch.forEach(([id,was,is])=>{const cur=D.ex.find(e=>e.id==id);if((cur?JSON.stringify(cur):'')!=is){skip++;return}D.ex=D.ex.filter(e=>e.id!=id);if(was)D.ex.push(JSON.parse(was));if(D.del)delete D.del[id]});
 D.rc=D.rc.filter(q=>q!=r);const bk=D.groups.find(q=>q.id==r.book)||D.friends.find(q=>q.id==r.book);if(bk&&bk.rx){const o=D.rc.find(q=>q.book==r.book&&q.from==r.from);if(o)bk.rx[r.from]=o.date;else delete bk.rx[r.from]}save();render();if(skip)alertBox(fa(skip)+' مورد بعد از این دریافت تغییر کرده بود و دست نخورد.')}
@@ -261,9 +263,8 @@ const norm=n=>String(n).replace(/ي/g,'ی').replace(/ك/g,'ک').split(/[\s\u200c
 const alike=n=>D.friends.filter(f=>norm(f.n)==norm(n));
 const askSame=(n,list,act)=>open(`<h3>«${esc(n)}» همان شخص است؟</h3><div class="chips">`+list.map(f=>btn(act+':'+f.id,'بله، '+esc(f.n))).join('')+btn(act,'خیر، شخص دیگری است')+'</div>');
 let NEW;
-function addName(n,fid){const id=fid||uid();if(NEW=='savef'){if(!fid)D.friends.push({id,n});save();close();render()}else{const m=G(V.g).m;if(!m.some(q=>q.id==id))m.push({id,n:fid?nm(fid):n});save();render();addM()}}
-function link(old,fid){const g=G(V.g),k=i=>i==old?fid:i;if(g.m.some(m=>m.id==fid))return alertBox('این دوست از قبل در این برنامه هست.');
-D.ex=D.ex.map(e=>e.g==g.id?conv(e,k):e);g.m.forEach(m=>{if(m.id==old){m.id=fid;m.n=nm(fid)}if(m.up==old)m.up=fid});if(g.map){g.map[fid]=g.map[old]||old;delete g.map[old]}save();render();alertBox('یکی شد.')}
+function addName(n,fid){if(!fid&&NEW=='savem'){D.no=D.no||{};alike(n).forEach(f=>setTimeout(()=>{const m=G(V.g).m.find(q=>q.n==n);if(m)D.no[V.g+m.id+f.id]=1;save()}))}const id=fid||uid();if(NEW=='savef'){if(!fid)D.friends.push({id,n});save();close();render()}else{const m=G(V.g).m;if(!m.some(q=>q.id==id))m.push({id,n:fid?nm(fid):n});save();render();addM()}}
+function link(old,fid){const g=G(V.g);if(g.m.some(m=>m.id==fid))return alertBox('این دوست از قبل در این برنامه هست.');linkIds(g,old,fid);g.m.find(m=>m.id==fid).n=nm(fid);save();render();alertBox('یکی شد.')}
 function more(a,x,y){
 if(a=='settle')settle(x);else if(a=='sdir'){ST.dir=x;preview()}else if(a=='ssave')ssave();
 else if(a=='edit2')form(D.ex.find(e=>e.id==x));
@@ -275,7 +276,29 @@ else if(a=='same'){PK.same=PK.same||{};PK.same[PK.ask]=x||'';D.same=D.same||{};D
 else if(a=='link'){const m=G(V.g).m.find(q=>q.id==x),l=alike(m.n);open(`<h3>«${esc(m.n)}» همان کدام دوست شماست؟</h3><div class="chips">`+[...l,...D.friends.filter(f=>!l.includes(f))].map(f=>btn('dolink:'+x+':'+f.id,esc(f.n))).join('')+'</div>')}
 else if(a=='dolink')link(x,y);
 else return false;return true}
+let Z3;
+/* اسم‌ها، قفل، نام‌گذاری، قفل اسکرول */
+function openMenu(x){const q=G(V.g).m.find(m=>m.id==x);open(`<h3>${esc(nm(x,V.g))}</h3>`+(x=='me'?'':`<label>نام<input id="in" value="${esc(q.n)}"></label>`+btn('ren:'+x,'ذخیره نام','p w'))+`<label>شماره کارت<input id="cd" inputmode="numeric" value="${esc(x=='me'?D.card||'':q.card||'')}"></label>`+btn('card:'+x,'ذخیره کارت','w')+btn('up:'+x,'تعیین زیرمجموعه','w')+(x=='me'||D.friends.some(f=>f.id==x)?'':btn('link:'+x,'این شخص همان دوست من است','w'))+(x=='me'?'':btn('delm:'+x,'حذف از گروه','w neg')))}
+function linkIds(g,old,fid){const k=i=>i==old?fid:i;D.ex=D.ex.map(e=>e.g==g.id?conv(e,k):e);g.m.forEach(m=>{if(m.id==old)m.id=fid;if(m.up==old)m.up=fid});if(g.owner==old)g.owner=fid;if(g.map){g.map[fid]=g.map[old]||old;delete g.map[old]}}
+function checkNames(){if($('#dlg').open)return;D.no=D.no||{};for(const g of D.groups)for(const m of g.m){if(m.id=='me'||D.friends.some(f=>f.id==m.id))continue;const f=alike(m.n).find(f=>!g.m.some(q=>q.id==f.id)&&!D.no[g.id+m.id+f.id]);if(f){const k=g.id+':'+m.id+':'+f.id;return open(`<h3>«${esc(m.n)}» در گروه «${esc(g.title)}» همان «${esc(f.n)}» است؟</h3>`+btn('mg:'+k,'بله، یکی شود','p w')+btn('no:'+k,'خیر، دو نفرند','w'))}}}
+const locked=e=>!!e&&e.p!='me'&&!!e.own;
+const owner=g=>g.owner?'👑 سازنده: '+(g.owner=='me'?(REP&&D.me||'شما'):nm(g.owner,g.id)):'';
+let PREV;
+function lockScroll(){const b=document.body,d=$('#dlg');if(b.style.position=='fixed')return;const y=scrollY;b.style.position='fixed';b.style.top=-y+'px';b.style.width='100%';d.onclose=()=>{if(d.open)return;b.style.position=b.style.top=b.style.width='';scrollTo(0,y)}}
+function extra(a,x,y,z){const e=(a=='edit'||a=='edit2')&&D.ex.find(q=>q.id==x);
+if(a=='f'||a=='g'||a=='savef'||a=='saveg'||a=='tab')setTimeout(checkNames,60);
+if(locked(e)&&!(a=='edit'&&e.pay&&(e.pend||e.conf=='no')))alertBox('🔒 این مورد را '+nm(e.p,e.g)+' ثبت و ارسال کرده است و فقط خودش می‌تواند آن را تغییر دهد یا حذف کند. ('+(e.t||'هزینه')+'، '+M(e.a,e.lr)+UN(e.lr)+'، '+ds(e.d)+')');
+else if(a=='mg'){linkIds(G(x),y,z);const g=G(x);g.m.find(m=>m.id==z).n=nm(z);save();close();render();setTimeout(checkNames,80)}
+else if(a=='no'){D.no[x+y+z]=1;save();close();setTimeout(checkNames,80)}
+else if(a=='back2'){if(PREV){const p=PREV;PREV=null;openMenu(p)}else close()}
+else if(a=='menu'){PREV=null;return false}
+else if(a=='up'||a=='link'){PREV=x;return false}
+else if(a=='rengroup'){const n=$('#gn').value.trim(),g=G(V.g);if(n){g.title=n;if(g.owner=='me')g.tm=Date.now();save();render()}}
+else if(a=='renf'){const n=$('#fn').value.trim();if(n){D.friends.find(f=>f.id==V.f).n=n;D.groups.forEach(g=>g.m.forEach(m=>{if(m.id==V.f)m.n=n}));save();render()}}
+else if(a=='mine'){G(V.g).owner='me';save();render()}
+else return false;return true}
 function act(a,x,sure,y){
+if(extra(a,x,y,Z3))return true;
 if(more(a,x,y))return true;
 if(syncAct(a,x))return true;
 if(a=='rm'){if(sure()){const e=D.ex.find(e=>e.id==S.id);D.del=D.del||{};const all=e.batch?D.ex.filter(q=>q.batch==e.batch):[e];all.forEach(q=>D.del[q.id]={t:Date.now(),k:q.g||q.f,own:q.p=='me'});bin({l:e.t||(e.pay?'تسویه':'هزینه'),ex:all});D.ex=D.ex.filter(q=>!all.includes(q));save();close();render()}return true}
@@ -292,7 +315,7 @@ if(a=='delpre'){read();D.presets=D.presets.filter(q=>q.id!=x);save();draw();retu
 if(a=='tab'){if(x=='h'){const n=L.length;if(n){L=[];skip++;history.go(-n)}V={tab:x};render()}else if(V.tab=='h')go({tab:x});else{V={tab:x};render()}}
 else if(a=='f')go({tab:V.tab,f:x});else if(a=='g')go({tab:'g',g:x});else if(a=='person')go({tab:'g',g:V.g,m:x});else if(a=='bin')go({tab:'s',bin:1});
 else if(a=='back')goBack();else if(a=='close')close();
-else if(a=='saveg'){const t=$('#in').value.trim();if(!t){$('#in').focus();return true}const id=uid(),m=[{id:'me',n:'من'},...[...document.querySelectorAll('#dlg :checked')].map(c=>({id:c.value,n:nm(c.value)})),...$('#more').value.split('\n').map(n=>n.trim()).filter(Boolean).map(n=>({id:uid(),n}))];D.groups.push({id,title:t,m,lr:D.unit=='l'});save();go({tab:'g',g:id})}
+else if(a=='saveg'){const t=$('#in').value.trim();if(!t){$('#in').focus();return true}const id=uid(),m=[{id:'me',n:'من'},...[...document.querySelectorAll('#dlg :checked')].map(c=>({id:c.value,n:nm(c.value)})),...$('#more').value.split('\n').map(n=>n.trim()).filter(Boolean).map(n=>({id:uid(),n}))];D.groups.push({id,title:t,m,owner:'me',lr:D.unit=='l'});save();go({tab:'g',g:id})}
 else if(a=='mode'||a=='on'||a=='all'){read();if(a=='mode'){S.mode=x;S.v={}}else if(a=='on')S.on[x]=!S.on[x];else S.ids.forEach(i=>S.on[i]=true);draw()}
 else if(a=='comp'){read();const id=x+uid();S.c[id]=$('#cn').value.trim()||'همراه '+(x=='cm'?'من':nm(S.f));S.ids.push(id);S.on[id]=true;draw()}
 else if(a=='again'){read();S.id=S.old=null;S.d=today();draw()}
@@ -338,7 +361,7 @@ function report(title,get,one){show(title,()=>{const t=get(),me=D.me||'من',hea
 if(one)return[head,...Table(['بخش','مبلغ','وضعیت '+one],t.rows.map(r=>row(r[1],r[2],r[4])),[.45,.27,.28])];
 return[head,...sections(t.rows).flatMap(([n,l])=>[Title(n+'  (جمع: '+T(sum(l.map(r=>r[2])),l[0][4])+')'),...Table(['نام','مبلغ','وضعیت'],l.map(r=>row(r[0],r[2],r[4])),[.45,.27,.28])])]})}
 function groupPic(){const g=V.g;show(G(g).title,()=>{const l=byDate(gex(g)),real=l.filter(e=>!e.pay),me=moves(g),r=root(g,'me'),my=mine(g);
-return[Cards([['جمع هزینه',T(sum(real.map(e=>e.a)),G(g).lr)],['تعداد نفرات',fa(G(g).m.length)],[(D.me||'من')+' '+other(my),T(my,G(g).lr)]]),Title('وضعیت افراد'),...Table(['نام','سهم','پرداختی','مانده','وضعیت'],ordM(g).map(q=>{const sh=sum(real.map(e=>e.s[q.id]||0)),v=net(g,q.id);return[(q.up?'↲ ':'')+nm(q.id,g),M(sh,G(g).lr),M(sh+v,G(g).lr),M(Math.abs(v),G(g).lr),{v}]}),[.26,.19,.19,.18,.18]),...(RNG?[]:[Title('واریزها')]),...(RNG?[]:me).map(([a,b,v])=>{const c=b=='me'?D.card:(G(g).m.find(q=>q.id==b)||{}).card;return Lines('از '+nm(a,g)+' به '+nm(b,g),T(v,G(g).lr),c?'شماره کارت: '+c:'',[])}),Title('هزینه‌ها و پرداخت‌ها'),...l.map(e=>expense(e,g))]})}
+return[Cards([['جمع هزینه',T(sum(real.map(e=>e.a)),G(g).lr)],['تعداد نفرات',fa(G(g).m.length)],[(D.me||'من')+' '+other(my),T(my,G(g).lr)]]),...(G(g).owner?[Title(owner(G(g)))]:[]),Title('وضعیت افراد'),...Table(['نام','سهم','پرداختی','مانده','وضعیت'],ordM(g).map(q=>{const sh=sum(real.map(e=>e.s[q.id]||0)),v=net(g,q.id);return[(q.up?'↲ ':'')+nm(q.id,g),M(sh,G(g).lr),M(sh+v,G(g).lr),M(Math.abs(v),G(g).lr),{v}]}),[.26,.19,.19,.18,.18]),...(RNG?[]:[Title('واریزها')]),...(RNG?[]:me).map(([a,b,v])=>{const c=b=='me'?D.card:(G(g).m.find(q=>q.id==b)||{}).card;return Lines('از '+nm(a,g)+' به '+nm(b,g),T(v,G(g).lr),c?'شماره کارت: '+c:'',[])}),Title('هزینه‌ها و پرداخت‌ها'),...l.map(e=>expense(e,g))]})}
 function soloPic(){const f=V.f;show('گردش حساب '+nm(f),()=>{const l=byDate(solo(f));let t=0;return[...Table(['تاریخ','شرح','مبلغ','مانده','وضعیت '+nm(f)],l.map(e=>{if(!!e.lr==isL())t+=owes(f,'me',[e]);return[ds(e.d),e.t||'هزینه',T(e.a,e.lr),T(t),{v:-t}]}),[.24,.22,.18,.18,.18]),Title('جزئیات'),...l.map(e=>expense(e))]})}
 let armed;
 $('#dlg').addEventListener&&$('#dlg').addEventListener('cancel',e=>{e.preventDefault();close()});
@@ -355,13 +378,13 @@ let asked=false;
 /* هفتگی، یک بار در هر اجرا */
 document.addEventListener('click',()=>{if(U.auto!==false&&!broken&&(D.friends.length||D.groups.length)&&Date.now()-lastBk()>WEEK&&!asked){asked=true;download()}},true);
 document.addEventListener('input',e=>{if(e.target.id!='q')return;const q=e.target.value.trim();$('#res').innerHTML=q?list(D.ex.filter(x=>[x.t,ds(x.d),...Object.keys(x.s).map(k=>nm(k,x.g)),nm(x.p,x.g),x.g&&G(x.g)?G(x.g).title:''].join(' ').includes(q))):''});
-document.addEventListener('change',e=>{const t=e.target;if(t.id=='myname'){D.me=t.value.trim();save()}if(t.id=='mycard'){D.card=t.value.trim();save()}if(t.id=='gtax'){G(V.g).tax=t.checked;save()}if(t.id=='hub'){G(V.g).hub=t.value;save();render()}
+document.addEventListener('change',e=>{const t=e.target;if(t.id=='myname'){D.me=t.value.trim();D.nt=Date.now();save()}if(t.id=='mycard'){D.card=t.value.trim();save()}if(t.id=='gtax'){G(V.g).tax=t.checked;save()}if(t.id=='hub'){G(V.g).hub=t.value;save();render()}
 if(e.target.id=='auto'){U.auto=e.target.checked;setUI()}
 const f=e.target.id=='file'&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>$('#in').value=r.result;r.readAsText(f)});
 document.addEventListener('input',e=>{const x=e.target;if(x.id=='a'||x.dataset.v)x.value=x.value?fa(num(x.value)):''});
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const[a,x,y,z]=b.dataset.a.split(':'),val=()=>$('#in').value.trim();
 const sure=()=>{if(armed==b)return true;armed=b;b.textContent='برای حذف دوباره بزنید';return false};
-if(act(a,x,sure,y)){}
+Z3=z;if(act(a,x,sure,y)){}
 else if(a=='tab'){}
 else if(a=='f'){V={tab:V.tab,f:x};render();scrollTo(0,0)}
 else if(a=='g'){V={tab:'g',g:x};render();scrollTo(0,0)}
@@ -373,8 +396,8 @@ else if(a=='addg')groupForm();
 else if(a=='saveg'){if(!val())return $('#in').focus();const m=[{id:'me',n:'من'},...[...document.querySelectorAll('#dlg :checked')].map(c=>({id:c.value,n:nm(c.value)})),...$('#more').value.split('\n').map(n=>n.trim()).filter(Boolean).map(n=>({id:uid(),n}))];const id=uid();D.groups.push({id,title:val(),m});V={tab:'g',g:id};save();close();render()}
 else if(a=='mem')addM();
 else if(a=='savem'){const n=x?nm(x):val();if(n){G(V.g).m.push({id:x||uid(),n});save();render();addM()}}
-else if(a=='menu'){const q=G(V.g).m.find(m=>m.id==x);open(`<h3>${esc(nm(x,V.g))}</h3>`+(x=='me'?'':`<label>نام<input id="in" value="${esc(q.n)}"></label>`+btn('ren:'+x,'ذخیره نام','p w'))+`<label>شماره کارت<input id="cd" inputmode="numeric" value="${esc(x=='me'?D.card||'':q.card||'')}"></label>`+btn('card:'+x,'ذخیره کارت','w')+btn('up:'+x,'تعیین زیرمجموعه','w')+(x=='me'||D.friends.some(f=>f.id==x)?'':btn('link:'+x,'این شخص همان دوست من است','w'))+(x=='me'?'':btn('delm:'+x,'حذف از گروه','w neg')))}
-else if(a=='ren'){if(val()){G(V.g).m.find(m=>m.id==x).n=val();save();close();render()}}
+else if(a=='menu')openMenu(x);
+else if(a=='ren'){if(val()){const q=G(V.g).m.find(m=>m.id==x);q.n=val();if(G(V.g).owner=='me')q.nt=Date.now();save();close();render()}}
 else if(a=='card'){const c=$('#cd').value.trim();if(x=='me')D.card=c;else G(V.g).m.find(m=>m.id==x).card=c;save();close();render()}
 else if(a=='delm'){const q=G(V.g);if(gex(V.g).some(e=>e.p==x||x in e.s)||q.m.some(m=>m.up==x))return alertBox('این شخص در هزینه‌ها یا زیرمجموعه‌ها ثبت شده است. ابتدا آن موارد را اصلاح کنید.');if(sure()){q.m=q.m.filter(m=>m.id!=x);save();close();render()}}
 else if(a=='way'){G(V.g).way=x;save();render()}
