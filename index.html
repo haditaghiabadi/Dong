@@ -509,7 +509,7 @@ $('#dlg').addEventListener&&$('#dlg').addEventListener('cancel',e=>{e.preventDef
 document.addEventListener('input',e=>{if(e.target.id=='hue'){U.t='my';U.h=+e.target.value;setUI();document.querySelectorAll('.th').forEach(b=>b.classList.remove('on'))}});
 const BK=KEY+'bk',WEEK=6048e5;
 const lastBk=()=>{try{return +localStorage.getItem(BK)||0}catch(e){return 0}};
-const bkFile=()=>new File([JSON.stringify(D)],'dong-backup-'+today().join('-')+'.txt',{type:'text/plain'});
+const bkFile=()=>new File([JSON.stringify(D)],'dong-backup-'+today().join('-')+'-'+new Date().toTimeString().slice(0,5).replace(':','')+'.txt',{type:'text/plain'});
 const mark=()=>{try{localStorage.setItem(BK,Date.now())}catch(e){}};
 let DL;const HOSTED=!!(window.claude&&window.claude.use);if(HOSTED)window.claude.use('downloads').then(d=>DL=d);
 const put=(f,done)=>{if(DL)DL.save({filename:f.name,data:f}).then(done).catch(()=>{})};
@@ -715,4 +715,28 @@ html.nobg body::before{display:none!important}
 dialog[open]{height:100%!important;max-height:100%!important;margin:0 auto!important;border-radius:0!important;background:var(--bg)!important;overflow-y:auto}
 .page>*{width:100%;margin-top:10px}.page>.two,.page>details{margin-top:10px}
 </style>
+<script>
+(()=>{const PREV='dong1prev';if(!D.pid){D.pid='p'+uid();save()}
+/* کد شخصی */
+const oPack=pack;pack=function(k){const P=oPack(k);P.pid=D.pid;return P};
+const known=()=>{const id=PK.pid&&(D.peers||{})[PK.pid];return D.friends.some(f=>f.id==id)?id:null};
+const oLoad=load;load=function(){let p;try{const r=$('#in').value.trim();p=JSON.parse(r.slice(r.indexOf('{')))}catch(e){return oLoad()}
+if(!valid(p)||p.pid&&!/^[\w-]+$/.test(p.pid))return oLoad();PK=p;const h=found();if(h||V.f||V.g||!p.pid)return oLoad();
+const id=known();if(p.kind=='f'){if(id)return plan(null,id);return open(`<h3>«${esc(p.an||'فرستنده')}» کیست؟</h3><div class="chips">`+D.friends.map(f=>btn('who:'+f.id,esc(f.n))).join('')+btn('who','شخص جدید','p')+'</div>')}
+return oLoad()};
+/* فرستنده گروه تازه */
+const oPlan=plan;plan=function(mine,fid){const P=PK;if(P&&P.kind=='g'&&P.pid&&!found()){const id=known();P.same=P.same||{};if(id)P.same[P.from]=id;else if(P.same[P.from]===undefined&&D.friends.length){const s=P.members.find(m=>m.id==P.from);if(s){P.ask=P.from;P.askN=s.n;P.mine=mine;return open(`<h3>«${esc(s.n)}» (فرستنده) کیست؟</h3><div class="chips">`+D.friends.map(f=>btn('same:'+f.id,esc(f.n))).join('')+btn('same','شخص جدید','p')+'</div>')}}}return oPlan(mine,fid)};
+const oApply=apply;apply=function(x){const P=PK,B=PLAN;oApply(x);if(P.pid&&P.pid!=D.pid){let id;if(P.kind=='f')id=(D.friends.find(f=>f.code==P.code)||{}).id;else id=B&&B.k&&B.k(P.from);if(D.friends.some(f=>f.id==id)){D.peers=Object.assign({},D.peers,{[P.pid]:id});save()}}};
+/* بازیابی امن */
+const stamp=ms=>{const d=new Date(ms);return d.toLocaleDateString('fa-IR')+'، '+d.toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})};
+let NEXT;const use=n=>{D=n;broken=false;save();close();V={tab:'s'};render()};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+if(b.textContent=='ذخیره در گوشی'||b.textContent=='ارسال'&&V.tab=='s'){D.bkAt=Date.now();save()}
+if(b.dataset.a=='doRs'){e.stopImmediatePropagation();let n;try{n=JSON.parse($('#in').value.trim());if(!n.friends||!n.groups||!n.ex)throw 0}catch(x){b.textContent='فایل پشتیبان معتبر نیست';return}NEXT=n;
+open(`<h3>بازیابی پشتیبان</h3><p>${n.bkAt?'پشتیبان '+stamp(n.bkAt):'تاریخ پشتیبان نامشخص'}، با ${fa(n.ex.length)} مورد.<br>الان ${fa(D.ex.length)} مورد دارید.</p><p class="neg">اطلاعات فعلی کامل جایگزین می‌شود.</p><button class="p w" data-r="go">جایگزین کن</button>`)}
+else if(b.dataset.r=='go'){try{localStorage.setItem(PREV,JSON.stringify(D))}catch(x){return alertBox('جا برای نگه داشتن نسخه فعلی نیست. اول پشتیبان بگیرید.')}use(NEXT)}
+else if(b.dataset.r=='back'){if(b.textContent!='برای تأیید دوباره بزنید'){b.textContent='برای تأیید دوباره بزنید';return}const p=localStorage.getItem(PREV);if(p){localStorage.removeItem(PREV);use(JSON.parse(p))}}},true);
+const base=render;render=function(){base();if(V.tab=='s'&&!V.bin){const r=$('#app [data-a=rs]');let p;try{p=localStorage.getItem(PREV)}catch(e){}if(r&&p){const b=document.createElement('button');b.className='w';b.dataset.r='back';b.textContent='برگشت به قبل از بازیابی';r.after(b)}}};
+render()})();
+</script>
 </body></html>
